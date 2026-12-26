@@ -1,0 +1,49 @@
+@import "tailwindcss" source(none);
+@source "../../app/Views";
+@source "../../app/helpers.php";
+@source "../../public/assets/app.js";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", Arial, sans-serif;
+  --color-ink: #0f1111;
+  --color-top: #131921;
+  --color-bar: #232f3e;
+  --color-page: #eaeded;
+  --color-link: #00697a;
+  --color-brand: #febd69;
+  --color-brand-strong: #f3a847;
+  --color-brand-ink: #111111;
+}
+
+/* Accent themes, chosen in Admin > Settings > Store. */
+[data-theme="chilli"] { --color-brand: #c62828; --color-brand-strong: #a31515; --color-brand-ink: #ffffff; }
+[data-theme="leaf"] { --color-brand: #2e7d32; --color-brand-strong: #1b5e20; --color-brand-ink: #ffffff; }
+[data-theme="rose"] { --color-brand: #be185d; --color-brand-strong: #9d174d; --color-brand-ink: #ffffff; }
+[data-theme="indigo"] { --color-brand: #4338ca; --color-brand-strong: #3730a3; --color-brand-ink: #ffffff; }
+
+@layer base {
+  body { @apply bg-page text-ink antialiased; }
+  button, summary, [type="submit"] { @apply cursor-pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-sky-600; }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-neutral-400 bg-white px-5 py-2 text-sm font-medium text-ink hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-brand { @apply border-brand-strong bg-brand text-brand-ink hover:bg-brand-strong; }
+  .btn-dark { @apply border-bar bg-bar text-white hover:bg-top; }
+  .btn-danger { @apply border-red-700 bg-white text-red-700 hover:bg-red-50; }
+  .btn-sm { @apply min-h-8 px-3 py-1; }
+  .card { @apply rounded-lg border border-neutral-200 bg-white p-4 sm:p-5; }
+  .field { @apply block w-full rounded-md border border-neutral-500 bg-white px-3 py-2 text-base sm:text-sm; }
+  .label { @apply mb-1 block text-sm font-semibold; }
+  .hint { @apply mt-1 text-xs text-neutral-600; }
+  .link { @apply text-link hover:underline; }
+  .badge { @apply inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-neutral-300 px-3 py-2 font-semibold whitespace-nowrap text-neutral-700; }
+  .table td { @apply border-b border-neutral-200 px-3 py-2 align-middle; }
+  .num { @apply text-right tabular-nums; }
+  .prose-text { @apply space-y-3 leading-relaxed; }
+  .prose-text h2 { @apply pt-2 text-lg font-bold; }
+  .prose-text ul { @apply list-disc space-y-1 pl-6; }
+}

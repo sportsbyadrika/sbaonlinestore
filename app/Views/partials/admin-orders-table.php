@@ -1,0 +1,4 @@
+<table class="table"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Status</th><th>Payment</th><th class="num">Total</th></tr></thead><tbody>
+<?php foreach ($orders as $o): ?><tr><td><a class="link font-semibold" href="<?= e(url('/admin/orders/' . $o['id'])) ?>"><?= e($o['order_number']) ?></a></td><td class="whitespace-nowrap"><?= e(format_date($o['created_at'])) ?></td><td><?= e($o['customer'] ?? $o['ship_name']) ?><br><span class="text-neutral-600"><?= e($o['ship_city'] ?? '') ?></span></td><td><?= partial('status', ['status' => $o['status']]) ?></td><td><?= e(ucfirst($o['payment_status'] ?? '')) ?></td><td class="num"><?= e(money($o['total'])) ?></td></tr><?php endforeach; ?>
+<?php if (!$orders): ?><tr><td colspan="6">No orders found.</td></tr><?php endif; ?>
+</tbody></table>

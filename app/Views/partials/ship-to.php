@@ -1,0 +1,1 @@
+<address class="text-sm not-italic"><strong><?= e($order['ship_name']) ?></strong><br><?= e($order['ship_line1']) ?><br><?php if ($order['ship_line2'] !== ''): ?><?= e($order['ship_line2']) ?><br><?php endif; ?><?= e("{$order['ship_city']}, {$order['ship_state']} {$order['ship_postcode']}") ?><br><?= e($order['ship_mobile']) ?></address>

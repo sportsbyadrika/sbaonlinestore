@@ -1,0 +1,8 @@
+# Only images belong here. Nothing in this folder may ever run as code.
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+Options -ExecCGI -Indexes
+<FilesMatch "\.(?!webp$)[^.]*$">
+    Require all denied
+</FilesMatch>

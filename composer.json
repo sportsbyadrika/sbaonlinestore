@@ -1,0 +1,20 @@
+{
+    "name": "sba/online-store",
+    "description": "Configurable online store: storefront, customer accounts and admin panel",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.3",
+        "ext-curl": "*",
+        "ext-gd": "*",
+        "ext-mbstring": "*",
+        "ext-pdo_mysql": "*",
+        "ext-sodium": "*",
+        "phpmailer/phpmailer": "^7.0 || ^6.9"
+    },
+    "autoload": {
+        "psr-4": { "App\\": "app/" },
+        "files": ["app/helpers.php"]
+    },
+    "config": { "optimize-autoloader": true, "sort-packages": true }
+}

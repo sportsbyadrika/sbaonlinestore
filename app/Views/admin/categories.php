@@ -1,0 +1,14 @@
+<h1 class="mb-4 text-2xl font-semibold">Categories</h1>
+<div class="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
+    <section class="card overflow-x-auto"><table class="table"><thead><tr><th>Name</th><th class="num">Order</th><th class="num">Products</th><th>Menu</th><th>Status</th><th></th></tr></thead><tbody>
+    <?php foreach ($categories as $c): ?><tr><td><?= $c['parent_name'] ? '<span class="pl-5"></span>' : '' ?><?= e($c['name']) ?></td><td class="num"><?= (int) $c['sort_order'] ?></td><td class="num"><?= (int) $c['products'] ?></td><td><?= $c['parent_id'] ? 'Under parent' : ($c['in_menu'] ? 'Yes' : 'No') ?></td><td><?= $c['is_active'] ? 'Active' : 'Hidden' ?></td><td class="whitespace-nowrap"><a class="link" href="<?= e(url('/admin/categories', ['edit' => $c['id']])) ?>">Edit</a><?php if (App\Services\Auth::isAdmin()): ?> <form method="post" action="<?= e(url("/admin/categories/{$c['id']}/delete")) ?>" class="ml-3 inline" data-confirm="Delete this category?"><?= csrf_field() ?><button class="link">Delete</button></form><?php endif; ?></td></tr><?php endforeach; ?>
+    <?php if (!$categories): ?><tr><td colspan="6">No categories yet. Add the first one.</td></tr><?php endif; ?></tbody></table></section>
+    <form method="post" action="<?= e(url('/admin/categories')) ?>" class="card space-y-3"><?= csrf_field() ?><h2 class="font-bold"><?= $editing ? 'Edit category' : 'Add category' ?></h2><input type="hidden" name="id" value="<?= (int) ($editing['id'] ?? 0) ?>">
+        <div><label class="label" for="name">Name</label><input class="field" id="name" name="name" value="<?= e($editing['name'] ?? '') ?>" maxlength="100" required></div>
+        <div><label class="label" for="parent_id">Inside</label><select class="field" id="parent_id" name="parent_id"><option value="">Top level</option><?php foreach ($categories as $c): ?><?php if (!$c['parent_id'] && $c['id'] !== ($editing['id'] ?? 0)): ?><option value="<?= (int) $c['id'] ?>" <?= ($editing['parent_id'] ?? 0) === $c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option><?php endif; ?><?php endforeach; ?></select></div>
+        <div><label class="label" for="sort_order">Position</label><input class="field" id="sort_order" name="sort_order" type="number" value="<?= (int) ($editing['sort_order'] ?? 0) ?>"><p class="hint">Lower numbers come first.</p></div>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="in_menu" value="1" class="size-4" <?= ($editing['in_menu'] ?? 1) ? 'checked' : '' ?>> Show in the top menu</label>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" value="1" class="size-4" <?= ($editing['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label>
+        <button class="btn btn-brand">Save</button><?php if ($editing): ?> <a class="btn" href="<?= e(url('/admin/categories')) ?>">Cancel</a><?php endif; ?>
+    </form>
+</div>

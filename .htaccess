@@ -1,0 +1,10 @@
+# For shared hosting where the site root can't be pointed at /public.
+# Sends every request into /public, so app/, storage/ and .env are never reachable.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
