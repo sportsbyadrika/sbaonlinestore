@@ -132,3 +132,21 @@ $$('[data-chart]').forEach((chart) => {
 });
 
 $$('[data-print]').forEach((button) => button.addEventListener('click', () => window.print()));
+
+// Pages with several save buttons: warn before saving one panel throws away edits in another.
+const panels = $$('form[data-panel]');
+if (panels.length) {
+  panels.forEach((form) => {
+    const mark = () => { form.dataset.dirty = '1'; };
+    form.addEventListener('input', mark);
+    form.addEventListener('change', mark);
+  });
+  document.addEventListener('submit', (event) => {
+    if (event.defaultPrevented || event.target.method !== 'post') return;
+    const others = panels.filter((form) => form !== event.target && form.dataset.dirty).map((form) => form.dataset.panel);
+    if (others.length && !window.confirm(`You have unsaved changes in: ${others.join(', ')}. Continue and lose them?`)) {
+      event.preventDefault();
+      delete event.target.dataset.busy;
+    }
+  });
+}

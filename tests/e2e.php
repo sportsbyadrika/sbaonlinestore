@@ -205,20 +205,45 @@ $png = tempnam(sys_get_temp_dir(), 'img');
 imagepng(imagecreatetruecolor(60, 40), $png);
 $fake = tempnam(sys_get_temp_dir(), 'bad');
 file_put_contents($fake, 'GIF89a<?php echo 1;');
-$product = static fn (string $file): array => [
-    'name' => "Test <script>alert(1)</script> $run", 'category_id' => '1', 'is_active' => '1', 'attributes' => "Colour: Red\nbad line",
-    'variants[0][sku]' => '', 'variants[0][price]' => '12.50', 'variants[0][stock]' => '3', 'variants[0][is_active]' => '1',
-    'images[0]' => new CURLFile($file, 'image/png', 'shell.php'),
-];
-$admin->post('/admin/products/new', $product($fake), '/admin');
-check('a disguised file is refused', $admin->status === 422 && str_contains($admin->body, 'JPG, PNG or WebP'));
-$admin->post('/admin/products/new', $product($png), '/admin');
-$new = DB::one('SELECT p.*, i.path, v.stock, v.price FROM products p JOIN product_images i ON i.product_id = p.id JOIN product_variants v ON v.product_id = p.id ORDER BY p.id DESC LIMIT 1');
-check('product is saved with stock and price', $admin->status === 303 && $new['stock'] === 3 && $new['price'] === 1250);
-check('image becomes WebP under a random name', (bool) preg_match('#^uploads/[0-9a-f]{32}\.webp$#', $new['path']) && $guest->get('/' . $new['path'])->status === 200);
+$details = ['name' => "Test <script>alert(1)</script> $run", 'category_id' => '1', 'is_active' => '1', 'attributes' => "Colour: Red\nbad line"];
+$admin->post('/admin/products/new', ['name' => ''] + $details, '/admin');
+check('a product needs a name', $admin->status === 422);
+$admin->post('/admin/products/new', $details, '/admin');
+$new = DB::one('SELECT * FROM products ORDER BY id DESC LIMIT 1');
+$edit = "/admin/products/{$new['id']}";
+check('details save on their own', $admin->status === 303 && str_starts_with($admin->location, $edit) && $admin->get($edit)->status === 200);
+check('a product without a price is not listed', !str_contains($guest->get('/products?q=' . $run)->body, $new['slug']));
+$options = ['variants' => [['sku' => '', 'price' => '12.50', 'stock' => '3', 'is_active' => '1']]];
+$admin->post("$edit/options", ['variants' => [['price' => '0', 'size' => 'Big']]], $edit);
+check('a bad price is refused and kept on screen', $admin->status === 422 && str_contains($admin->body, 'price above zero') && str_contains($admin->body, 'value="Big"'));
+$admin->post("$edit/options", $options, $edit);
+$option = DB::one('SELECT * FROM product_variants WHERE product_id = ?', [$new['id']]);
+check('options save on their own', $option['price'] === 1250 && $option['stock'] === 3 && str_contains($guest->get('/products?q=' . $run)->body, $new['slug']));
+$file = static fn (string $path): CURLFile => new CURLFile($path, 'image/png', 'shell.php');
+$imagesOf = static fn (): array => DB::all('SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order, id', [$new['id']]);
+$admin->post("$edit/images", ['images[0]' => $file($png), 'images[1]' => $file($fake)], $edit);
+check('a disguised file is refused, and nothing half-saved', str_contains($admin->get($edit)->body, 'JPG, PNG or WebP image') && $imagesOf() === []);
+$admin->post("$edit/images", ['images[0]' => $file($png), 'images[1]' => $file($png), 'images[2]' => $file($png)], $edit);
+$images = $imagesOf();
+check('several images save at once as WebP under random names', count($images) === 3 && (bool) preg_match('#^uploads/[0-9a-f]{32}\.webp$#', $images[0]['path']) && $guest->get('/' . $images[0]['path'])->status === 200);
+check('customers see every image', substr_count($guest->get('/product/' . $new['slug'])->body, 'data-thumb=') === 3);
+$admin->post("$edit/images/{$images[2]['id']}", ['action' => 'main'], $edit);
+check('the main image can be changed', $imagesOf()[0]['id'] === $images[2]['id']);
+$admin->post("$edit/images/{$images[0]['id']}", ['action' => 'replace', 'image' => $file($png)], $edit);
+$path = DB::value('SELECT path FROM product_images WHERE id = ?', [$images[0]['id']]);
+check('a cropped copy replaces the old file', $path !== $images[0]['path'] && !is_file(BASE_PATH . '/public/' . $images[0]['path']));
+$admin->post("$edit/images/{$images[1]['id']}", ['action' => 'remove'], $edit);
+check('one image can be removed', count($imagesOf()) === 2 && !is_file(BASE_PATH . '/public/' . $images[1]['path']));
+check('images cannot be changed through another product', $admin->post("/admin/products/1/images/{$images[0]['id']}", ['action' => 'remove'], $edit)->status === 404);
+$many = [];
+for ($i = 0; $i < 7; $i++) {
+    $many["images[$i]"] = $file($png);
+}
+$admin->post("$edit/images", $many, $edit);
+check('no more than 8 images', count($imagesOf()) === 2);
 check('product names are escaped', !str_contains($guest->get('/product/' . $new['slug'])->body, '<script>alert'));
 $admin->post("/admin/products/{$new['id']}/delete", [], '/admin');
-check('product and image are deleted', !is_file(BASE_PATH . '/public/' . $new['path']));
+check('product and image are deleted', !is_file(BASE_PATH . '/public/' . $path) && $imagesOf() === []);
 
 DB::run("UPDATE users SET name = '=1+1' WHERE id = ?", [$userId]);
 check('CSV export neutralises formulas', str_contains($admin->get('/admin/reports/export?type=orders')->body, "'=1+1"));

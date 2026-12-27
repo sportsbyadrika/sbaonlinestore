@@ -2,6 +2,7 @@
 @source "../../app/Views";
 @source "../../app/helpers.php";
 @source "../../public/assets/app.js";
+@source "../../public/assets/image-editor.js";
 
 @theme {
   --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", Arial, sans-serif;

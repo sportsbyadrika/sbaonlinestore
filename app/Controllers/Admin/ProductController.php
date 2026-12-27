@@ -53,30 +53,119 @@ final class ProductController
 
     public function create(): void
     {
-        $this->form(['id' => 0, 'category_id' => 0, 'name' => '', 'brand' => '', 'summary' => '', 'description' => '', 'is_active' => 1, 'is_featured' => 0], [], '', []);
+        $this->form(['id' => 0, 'category_id' => 0, 'name' => '', 'brand' => '', 'summary' => '', 'description' => '', 'is_active' => 1, 'is_featured' => 0], []);
     }
 
     public function edit(int $id): void
     {
-        $product = $this->find($id);
-        $attributes = Database::all('SELECT name, value FROM product_attributes WHERE product_id = ? ORDER BY id', [$id]);
-        $this->form(
-            $product,
-            Database::all('SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort_order, id', [$id]),
-            implode("\n", array_map(static fn (array $a): string => "{$a['name']}: {$a['value']}", $attributes)),
-            []
-        );
+        $this->form($this->find($id), []);
     }
 
+    /** First panel for a new product. Images and prices are added once it exists. */
     public function store(): void
     {
-        $this->save(0);
+        $this->saveDetails(0);
     }
 
     public function update(int $id): void
     {
         $this->find($id);
-        $this->save($id);
+        $this->saveDetails($id);
+    }
+
+    public function saveOptions(int $id): void
+    {
+        $product = $this->find($id);
+        [$variants, $errors] = $this->readVariants($id);
+        if (!$errors) {
+            try {
+                Database::transaction(static function () use ($id, $variants): void {
+                    foreach ($variants as $i => $variant) {
+                        $row = array_intersect_key($variant, array_flip(['size', 'colour', 'sku', 'price', 'mrp', 'low_stock_at', 'is_active'])) + ['sort_order' => $i];
+                        if ($variant['id']) {
+                            Database::update('product_variants', $row, $variant['id']);
+                            continue;
+                        }
+                        $variantId = Database::insert('product_variants', $row + ['product_id' => $id]);
+                        if ($variant['stock'] > 0) {
+                            Stock::change($variantId, $variant['stock'], 'Opening stock', Auth::id());
+                        }
+                    }
+                });
+                Audit::log('Product prices updated', $product['name']);
+                Session::flash('success', 'Options and prices saved.');
+                redirect("/admin/products/$id#options");
+            } catch (\PDOException $e) {
+                if (!Database::isDuplicate($e)) {
+                    throw $e;
+                }
+                $errors[] = 'One of those SKUs is already used by another item.';
+            }
+        }
+        $this->form($product, $errors, 'options', $variants);
+    }
+
+    public function addImages(int $id): void
+    {
+        $product = $this->find($id);
+        $uploads = Images::uploaded('images');
+        if (!$uploads) {
+            throw new UserError('Choose at least one image first.');
+        }
+        if (count($uploads) > self::MAX_IMAGES) {
+            throw new UserError('A product can have up to ' . self::MAX_IMAGES . ' images.');
+        }
+        $paths = [];
+        try {
+            foreach ($uploads as $file) {
+                $paths[] = Images::store($file);
+            }
+            Database::transaction(static function () use ($id, $paths): void {
+                Database::value('SELECT id FROM products WHERE id = ? FOR UPDATE', [$id]);
+                $now = Database::one('SELECT COUNT(*) AS n, COALESCE(MAX(sort_order), -1) AS last FROM product_images WHERE product_id = ?', [$id]);
+                if ($now['n'] + count($paths) > self::MAX_IMAGES) {
+                    throw new UserError('A product can have up to ' . self::MAX_IMAGES . ' images. This one already has ' . $now['n'] . '.');
+                }
+                foreach ($paths as $i => $path) {
+                    Database::insert('product_images', ['product_id' => $id, 'path' => $path, 'sort_order' => $now['last'] + 1 + $i]);
+                }
+            });
+        } catch (\Throwable $e) {
+            array_map(Images::delete(...), $paths);
+            throw $e;
+        }
+        Audit::log('Product images added', $product['name']);
+        Session::flash('success', count($paths) === 1 ? 'Image added.' : count($paths) . ' images added.');
+        redirect("/admin/products/$id#images");
+    }
+
+    /** Make main, replace with a cropped copy, or remove one saved image. */
+    public function changeImage(int $id, int $imageId): void
+    {
+        $product = $this->find($id);
+        $path = Database::value('SELECT path FROM product_images WHERE id = ? AND product_id = ?', [$imageId, $id]) ?? throw new HttpException(404);
+        switch (input('action')) {
+            case 'main':
+                Database::run('UPDATE product_images SET sort_order = IF(id = ?, 0, sort_order + 1) WHERE product_id = ?', [$imageId, $id]);
+                $message = 'Main image changed.';
+                break;
+            case 'replace':
+                $upload = Images::uploaded('image')[0] ?? throw new UserError('The cropped image did not arrive. Please try again.');
+                Database::update('product_images', ['path' => Images::store($upload)], $imageId);
+                Images::delete($path);
+                $message = 'Cropped image saved.';
+                break;
+            case 'remove':
+                Database::run('DELETE FROM product_images WHERE id = ?', [$imageId]);
+                Images::delete($path);
+                $message = 'Image removed.';
+                break;
+            default:
+                throw new HttpException(404);
+        }
+        Audit::log('Product image changed', $product['name'] . ': ' . $message);
+        Session::flash('success', $message);
+        redirect("/admin/products/$id#images");
     }
 
     public function delete(int $id): void
@@ -103,20 +192,28 @@ final class ProductController
         return Database::one('SELECT * FROM products WHERE id = ?', [$id]) ?? throw new HttpException(404);
     }
 
-    private function form(array $product, array $variants, string $attributes, array $errors): void
+    /** Shows every panel. A panel that failed to save gets back what was typed into it. */
+    private function form(array $product, array $errors, string $panel = 'details', ?array $variants = null, ?string $attributes = null): void
     {
+        $id = $product['id'];
+        $attributes ??= implode("\n", array_map(
+            static fn (array $a): string => "{$a['name']}: {$a['value']}",
+            Database::all('SELECT name, value FROM product_attributes WHERE product_id = ? ORDER BY id', [$id])
+        ));
         View::show('admin/product-form', [
             'product' => $product,
-            'variants' => $variants,
+            'variants' => $variants ?? Database::all('SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort_order, id', [$id]),
             'attributes' => $attributes,
-            'images' => $product['id'] ? Database::all('SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order, id', [$product['id']]) : [],
+            'images' => Database::all('SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order, id', [$id]),
+            'maxImages' => self::MAX_IMAGES,
             'categories' => self::categoryOptions(),
             'errors' => $errors,
-            'title' => $product['id'] ? 'Edit product' : 'New product',
+            'panel' => $panel,
+            'title' => $id ? 'Edit product' : 'New product',
         ], 'admin', $errors ? 422 : 200);
     }
 
-    private function save(int $id): void
+    private function saveDetails(int $id): void
     {
         $errors = [];
         $data = [
@@ -134,85 +231,30 @@ final class ProductController
         if (!Database::value('SELECT 1 FROM categories WHERE id = ?', [$data['category_id']])) {
             $errors[] = 'Choose a category. If there are none yet, add one under Categories first.';
         }
-        [$variants, $variantErrors] = $this->readVariants($id);
+        if ($errors) {
+            $this->form($data + ['id' => $id], $errors, 'details', null, input('attributes'));
+            return;
+        }
         $attributes = $this->readAttributes(input('attributes'));
-        array_push($errors, ...$variantErrors);
-
-        $newImages = [];
-        if (!$errors) {
-            $kept = (int) Database::value('SELECT COUNT(*) FROM product_images WHERE product_id = ?', [$id]) - count(input_list('remove_images'));
-            $uploads = Images::uploaded('images');
-            try {
-                if ($kept + count($uploads) > self::MAX_IMAGES) {
-                    throw new UserError('A product can have up to ' . self::MAX_IMAGES . ' images.');
+        $savedId = Database::transaction(static function () use ($id, $data, $attributes): int {
+            if ($id) {
+                Database::update('products', $data, $id);
+            } else {
+                $slug = slugify($data['name']);
+                if (Database::value('SELECT 1 FROM products WHERE slug = ?', [$slug])) {
+                    $slug .= '-' . bin2hex(random_bytes(3));
                 }
-                foreach ($uploads as $file) {
-                    $newImages[] = Images::store($file);
-                }
-                $removed = [];
-                $savedId = Database::transaction(function () use ($id, $data, $variants, $attributes, $newImages, &$removed): int {
-                    $removed = [];
-                    return $this->write($id, $data, $variants, $attributes, $newImages, $removed);
-                });
-                array_map(Images::delete(...), $removed);
-                Audit::log($id ? 'Product updated' : 'Product created', $data['name']);
-                Session::flash('success', 'Product saved.');
-                redirect("/admin/products/$savedId");
-            } catch (UserError $e) {
-                $errors[] = $e->getMessage();
-            } catch (\PDOException $e) {
-                if (!Database::isDuplicate($e)) {
-                    throw $e;
-                }
-                $errors[] = 'One of those SKUs is already used by another item.';
+                $id = Database::insert('products', $data + ['slug' => $slug]);
             }
-            array_map(Images::delete(...), $newImages);
-        }
-        $this->form($data + ['id' => $id], $variants, input('attributes'), $errors);
-    }
-
-    private function write(int $id, array $data, array $variants, array $attributes, array $newImages, array &$removed): int
-    {
-        if ($id) {
-            Database::update('products', $data, $id);
-        } else {
-            $slug = slugify($data['name']);
-            if (Database::value('SELECT 1 FROM products WHERE slug = ?', [$slug])) {
-                $slug .= '-' . bin2hex(random_bytes(3));
+            Database::run('DELETE FROM product_attributes WHERE product_id = ?', [$id]);
+            foreach ($attributes as [$name, $value]) {
+                Database::insert('product_attributes', ['product_id' => $id, 'name' => $name, 'value' => $value]);
             }
-            $id = Database::insert('products', $data + ['slug' => $slug]);
-        }
-        foreach ($variants as $i => $variant) {
-            $row = array_intersect_key($variant, array_flip(['size', 'colour', 'sku', 'price', 'mrp', 'low_stock_at', 'is_active'])) + ['sort_order' => $i];
-            if ($variant['id']) {
-                Database::update('product_variants', $row, $variant['id']);
-                continue;
-            }
-            $variantId = Database::insert('product_variants', $row + ['product_id' => $id]);
-            if ($variant['stock'] > 0) {
-                Stock::change($variantId, $variant['stock'], 'Opening stock', Auth::id());
-            }
-        }
-        Database::run('DELETE FROM product_attributes WHERE product_id = ?', [$id]);
-        foreach ($attributes as [$name, $value]) {
-            Database::insert('product_attributes', ['product_id' => $id, 'name' => $name, 'value' => $value]);
-        }
-        foreach (input_list('remove_images') as $imageId) {
-            $path = Database::value('SELECT path FROM product_images WHERE id = ? AND product_id = ?', [(int) $imageId, $id]);
-            if ($path !== null) {
-                Database::run('DELETE FROM product_images WHERE id = ?', [(int) $imageId]);
-                $removed[] = $path;
-            }
-        }
-        $order = (int) Database::value('SELECT COALESCE(MAX(sort_order), -1) FROM product_images WHERE product_id = ?', [$id]);
-        foreach ($newImages as $path) {
-            Database::insert('product_images', ['product_id' => $id, 'path' => $path, 'sort_order' => ++$order]);
-        }
-        $main = input_int('main_image');
-        if ($main) {
-            Database::run('UPDATE product_images SET sort_order = IF(id = ?, 0, sort_order + 1) WHERE product_id = ?', [$main, $id]);
-        }
-        return $id;
+            return $id;
+        });
+        Audit::log($id ? 'Product updated' : 'Product created', $data['name']);
+        Session::flash('success', $id ? 'Product details saved.' : 'Product saved. Now add its images and prices below.');
+        redirect("/admin/products/$savedId" . ($id ? '' : '#images'));
     }
 
     /** @return array{list<array<string,mixed>>,list<string>} */

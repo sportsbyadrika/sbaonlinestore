@@ -77,6 +77,9 @@ return static function (Router $r): void {
     $r->post('/admin/products/new', [ProductController::class, 'store'], 'staff');
     $r->get('/admin/products/{id}', [ProductController::class, 'edit'], 'staff');
     $r->post('/admin/products/{id}', [ProductController::class, 'update'], 'staff');
+    $r->post('/admin/products/{id}/options', [ProductController::class, 'saveOptions'], 'staff');
+    $r->post('/admin/products/{id}/images', [ProductController::class, 'addImages'], 'staff');
+    $r->post('/admin/products/{id}/images/{id}', [ProductController::class, 'changeImage'], 'staff');
     $r->post('/admin/products/{id}/delete', [ProductController::class, 'delete'], 'admin');
     $r->get('/admin/categories', [CategoryController::class, 'index'], 'staff');
     $r->post('/admin/categories', [CategoryController::class, 'save'], 'staff');

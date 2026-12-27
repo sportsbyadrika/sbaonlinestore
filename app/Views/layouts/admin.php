@@ -27,6 +27,6 @@ $path = current_path();
         <?php endforeach; ?>
     </div></nav>
 </header>
-<main class="mx-auto max-w-[1500px] px-4 py-5"><?= partial('flash') ?><?= $content ?></main>
+<main class="mx-auto max-w-[1500px] px-4 py-5"><div class="sticky top-2 z-30"><?= partial('flash') ?></div><?= $content ?></main>
 </body>
 </html>

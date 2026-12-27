@@ -1,4 +1,5 @@
 <?php [$heading, $intro, $fields] = $tabs[$tab]; ?>
+<?php if (array_filter($fields, static fn (array $f): bool => $f[1] === 'image')): ?><?= partial('image-editor') ?><?php endif; ?>
 <h1 class="mb-4 text-2xl font-semibold">Settings</h1>
 <div class="grid items-start gap-4 lg:grid-cols-[220px_1fr]">
 <nav class="card flex flex-wrap gap-1 p-2 text-sm lg:flex-col" aria-label="Settings"><?php foreach ($tabs as $key => $t): ?><a href="<?= e(url("/admin/settings/$key")) ?>" <?= $key === $tab ? 'aria-current="page"' : '' ?> class="rounded px-3 py-2 hover:bg-neutral-100 <?= $key === $tab ? 'bg-neutral-200 font-semibold' : '' ?>"><?= e($t[0]) ?></a><?php endforeach; ?></nav>
@@ -10,7 +11,7 @@
 <?php else: ?><label class="label" for="<?= $name ?>"><?= e($label) ?></label>
 <?php if ($type === 'select'): ?><select class="field" id="<?= $name ?>" name="<?= $name ?>"><?php foreach ($f[3] as $key => $text): ?><option value="<?= e($key) ?>" <?= $value === (string) $key ? 'selected' : '' ?>><?= e($text) ?></option><?php endforeach; ?></select>
 <?php elseif ($type === 'textarea' || $type === 'secret-area'): ?><textarea class="field" id="<?= $name ?>" name="<?= $name ?>" rows="3" <?= $secret ? 'autocomplete="off" spellcheck="false"' : '' ?>><?= e($value) ?></textarea>
-<?php elseif ($type === 'image'): ?><?php if ($saved !== ''): ?><img src="<?= e(image_url($saved)) ?>" alt="Current image" class="mb-2 max-h-24 rounded bg-top p-2"><?php endif; ?><input class="field" id="<?= $name ?>" name="<?= $name ?>" type="file" accept="image/jpeg,image/png,image/webp">
+<?php elseif ($type === 'image'): ?><?php if ($saved !== ''): ?><img src="<?= e(image_url($saved)) ?>" data-current="<?= $name ?>" alt="Current image" class="mb-2 max-h-24 rounded bg-top p-2"><?php endif; ?><?= partial('image-picker', ['id' => $name, 'name' => $name, 'multiple' => false, 'saved' => $saved === '' ? '' : image_url($saved)]) ?>
 <?php else: ?><input class="field" id="<?= $name ?>" name="<?= $name ?>" type="<?= ['email' => 'email', 'url' => 'url', 'secret' => 'password'][$type] ?? 'text' ?>" value="<?= e($value) ?>" maxlength="255" <?= $secret ? 'autocomplete="new-password"' : '' ?>><?php endif; ?>
 <?php if ($saved !== '' && ($secret || $type === 'image')): ?><label class="mt-1 flex items-center gap-2 text-xs"><input type="checkbox" name="clear_<?= $name ?>" value="1"> Remove the saved <?= $secret ? 'value (it is set, and hidden here)' : 'image' ?></label><?php endif; ?>
 <?php endif; ?>

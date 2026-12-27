@@ -36,6 +36,10 @@ final class Router
                 continue;
             }
             $this->authorise($access);
+            // PHP drops the whole form when an upload exceeds post_max_size.
+            if ($method === 'POST' && !$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 1_000_000) {
+                throw new UserError('Those files are too large to send together. Please upload fewer or smaller images.');
+            }
             if ($method === 'POST' && !Session::csrfValid(input('_token'))) {
                 throw new HttpException(403, 'This page expired. Please go back, refresh and try again.');
             }
