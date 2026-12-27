@@ -259,9 +259,9 @@ check('blocking signs a user out at once', $staff->get('/admin/orders')->status 
 
 echo "Settings and mobile codes\n";
 $original = array_map(setting(...), array_combine($keys = ['store_name', 'store_title', 'store_description', 'theme', 'currency_symbol', 'country_code', 'order_prefix'], $keys));
-$fields = ['store_title' => 'T', 'theme' => 'leaf', 'currency_symbol' => '₹', 'country_code' => '91', 'order_prefix' => 'ORD'];
+$fields = ['store_title' => 'T', 'theme' => 'rose', 'currency_symbol' => '₹', 'country_code' => '91', 'order_prefix' => 'ORD'];
 $admin->post('/admin/settings/store', ['store_name' => "Shop & Co $run"] + $fields, '/admin');
-check('the store can be renamed', str_contains($guest->get('/')->body, "Shop &amp; Co $run") && str_contains($guest->body, 'data-theme="leaf"'));
+check('the store can be renamed', str_contains($guest->get('/')->body, "Shop &amp; Co $run") && str_contains($guest->body, 'data-theme="rose"'));
 Settings::save($original);
 $messages = ['smtp_port' => '587', 'smtp_security' => 'tls', 'sms_method' => 'POST', 'sms_format' => 'json', 'mobile_otp_enabled' => '1'];
 $admin->post('/admin/settings/messages', $messages, '/admin');

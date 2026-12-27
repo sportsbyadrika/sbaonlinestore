@@ -11,7 +11,7 @@ return [
         'settings' => [
             'store_name' => 'Pickle Pantry', 'store_title' => 'Pickle Pantry - Homestyle pickles and foods', 'store_description' => 'Homestyle pickles, snacks and spices delivered to your door.',
             'hero_title' => 'Homestyle pickles, packed fresh', 'hero_text' => 'Small batches of pickles, snacks and spices. Pay cash when they arrive.', 'label_search' => 'Search pickles, snacks and spices',
-            'label_size' => 'Pack size', 'theme' => 'amber',
+            'label_size' => 'Pack size', 'theme' => 'leaf',
         ],
         'categories' => ['Pickles' => ['Vegetable pickles', 'Fruit pickles'], 'Snacks' => [], 'Spices' => [], 'Honey and jaggery' => []],
         'products' => [

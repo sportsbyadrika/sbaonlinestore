@@ -15,7 +15,7 @@ final class Settings
         'store_title' => 'My Store - Online Shopping',
         'store_description' => 'Shop online with cash on delivery.',
         'store_logo' => '',
-        'theme' => 'amber',
+        'theme' => 'leaf',
         'currency_symbol' => '₹',
         'country_code' => '91',
         'order_prefix' => 'ORD',
