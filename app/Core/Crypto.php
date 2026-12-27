@@ -16,20 +16,38 @@ final class Crypto
         return hash_hmac('sha256', $context, (string) hex2bin($hex), true);
     }
 
+    /** AES-256-GCM through OpenSSL, which every host has because HTTPS and SMTP need it too. */
     public static function encrypt(string $plain): string
     {
-        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        return base64_encode($nonce . sodium_crypto_secretbox($plain, $nonce, self::key('settings')));
+        $nonce = random_bytes(12);
+        $cipher = openssl_encrypt($plain, 'aes-256-gcm', self::key('settings'), OPENSSL_RAW_DATA, $nonce, $tag);
+        if ($cipher === false) {
+            throw new \RuntimeException('OpenSSL could not encrypt a setting.');
+        }
+        return 'v2:' . base64_encode($nonce . $tag . $cipher);
     }
 
     public static function decrypt(string $stored): string
     {
-        $raw = base64_decode($stored, true);
-        if ($raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+        if (!str_starts_with($stored, 'v2:')) {
+            return self::decryptSodium($stored);
+        }
+        $raw = (string) base64_decode(substr($stored, 3), true);
+        if (strlen($raw) < 28) {
             return '';
         }
-        $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $plain = sodium_crypto_secretbox_open(substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $nonce, self::key('settings'));
+        $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', self::key('settings'), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+        return $plain === false ? '' : $plain;
+    }
+
+    /** Reads values saved by the first version of the store. */
+    private static function decryptSodium(string $stored): string
+    {
+        $raw = (string) base64_decode($stored, true);
+        if (!function_exists('sodium_crypto_secretbox_open') || strlen($raw) <= 24) {
+            return '';
+        }
+        $plain = sodium_crypto_secretbox_open(substr($raw, 24), substr($raw, 0, 24), self::key('settings'));
         return $plain === false ? '' : $plain;
     }
 

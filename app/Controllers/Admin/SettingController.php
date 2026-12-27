@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\Crypto;
 use App\Core\HttpException;
 use App\Core\RateLimiter;
 use App\Core\Session;
@@ -162,6 +163,13 @@ final class SettingController
         }
         if ($errors) {
             back_with_errors("/admin/settings/$tab", $errors);
+        }
+        if (array_intersect_key($values, array_flip(Settings::SECRET))) {
+            try {
+                Crypto::key('settings');
+            } catch (\RuntimeException) {
+                throw new UserError('Not saved: APP_KEY in the .env file is missing or not valid, so passwords can\'t be stored safely. Set it to an empty value (APP_KEY=) and run bin/install.php, which creates one.');
+            }
         }
         $replaced = [];
         foreach ($fields as $name => $field) {

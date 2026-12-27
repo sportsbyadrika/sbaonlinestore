@@ -9,7 +9,7 @@
         "ext-gd": "*",
         "ext-mbstring": "*",
         "ext-pdo_mysql": "*",
-        "ext-sodium": "*",
+        "ext-openssl": "*",
         "phpmailer/phpmailer": "^7.0 || ^6.9"
     },
     "autoload": {

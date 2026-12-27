@@ -107,6 +107,8 @@ final class Settings
     /** @param array<string,string> $values */
     public static function save(array $values): void
     {
+        // Encrypt everything first, so a problem with the key never leaves settings half-saved.
+        $rows = [];
         foreach ($values as $name => $value) {
             if (!array_key_exists($name, self::DEFAULTS)) {
                 continue;
@@ -114,6 +116,9 @@ final class Settings
             if (in_array($name, self::SECRET, true) && $value !== '') {
                 $value = Crypto::encrypt($value);
             }
+            $rows[$name] = $value;
+        }
+        foreach ($rows as $name => $value) {
             Database::run('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$name, $value]);
         }
         self::$cache = null;
