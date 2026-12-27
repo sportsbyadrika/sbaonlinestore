@@ -42,6 +42,11 @@ Keep a safe copy of `APP_KEY` from `.env`. Without it the saved SMTP and SMS det
 On nginx, use `root .../public;` and `try_files $uri /index.php$is_args$args;`, run PHP only for
 `/index.php`, and never for `/uploads/`.
 
+### Updating through cPanel Git
+
+`.cpanel.yml` copies the code to the site and installs the libraries when you press **Deploy HEAD Commit** in
+**Git Version Control**. The folder is set by `DEPLOYPATH` in that file. It leaves `.env`, uploads and logs alone.
+
 ## Before you open
 
 Sign in at `/admin/login`, then in **Settings**:

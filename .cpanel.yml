@@ -1,0 +1,15 @@
+---
+# Runs when you press "Deploy HEAD Commit" in cPanel > Git Version Control.
+# Never touches the live .env, uploaded images, logs or sessions.
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/sportsby/eshop.sportsbya.in
+    - /bin/mkdir -p $DEPLOYPATH/storage/logs $DEPLOYPATH/storage/sessions $DEPLOYPATH/public/uploads
+    # Added to the end, not copied over, because cPanel keeps its PHP version lines in this file.
+    - /bin/grep -qF 'public/$1' $DEPLOYPATH/.htaccess 2>/dev/null || (echo; /bin/cat .htaccess) >> $DEPLOYPATH/.htaccess
+    - /bin/cp -R app bin database public $DEPLOYPATH/
+    - /bin/cp composer.json composer.lock .env.example $DEPLOYPATH/
+    # Newest installed PHP 8.3+ and cPanel's own Composer, or whatever is on the PATH.
+    - export PHPBIN=$(ls /opt/cpanel/ea-php8[3-9]/root/usr/bin/php 2>/dev/null | tail -n 1)
+    - export COMPOSERBIN=$(ls /opt/cpanel/composer/bin/composer 2>/dev/null || command -v composer)
+    - COMPOSER_HOME=/home/sportsby/.composer ${PHPBIN:-php} $COMPOSERBIN install --no-dev --no-interaction --optimize-autoloader --working-dir=$DEPLOYPATH
