@@ -27,6 +27,12 @@ if (!is_file("$root/.env")) {
     exit("Created .env with a new secret key.\nFill in APP_URL and the DB_ values, then run this command again.\n");
 }
 
+$env = (string) file_get_contents("$root/.env");
+if (preg_match('/^APP_KEY=[ \t]*\r?$/m', $env)) {
+    file_put_contents("$root/.env", preg_replace('/^APP_KEY=[ \t]*\r?$/m', 'APP_KEY=' . bin2hex(random_bytes(32)), $env));
+    echo "APP_KEY was empty, so a new one was added to .env.\n";
+}
+
 require "$root/app/bootstrap.php";
 
 use App\Core\Crypto;
