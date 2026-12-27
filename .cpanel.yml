@@ -7,7 +7,10 @@ deployment:
     - /bin/mkdir -p $DEPLOYPATH/storage/logs $DEPLOYPATH/storage/sessions $DEPLOYPATH/public/uploads
     # Added to the end, not copied over, because cPanel keeps its PHP version lines in this file.
     - /bin/grep -qF 'public/$1' $DEPLOYPATH/.htaccess 2>/dev/null || (echo; /bin/cat .htaccess) >> $DEPLOYPATH/.htaccess
+    # If the site's document root is public/, cPanel keeps the PHP version lines there: save them, copy, put them back.
+    - /bin/sed -n '/BEGIN cPanel-generated handler/,/END cPanel-generated handler/p' $DEPLOYPATH/public/.htaccess > $DEPLOYPATH/storage/php-handler.txt 2>/dev/null || true
     - /bin/cp -R app bin database public $DEPLOYPATH/
+    - /bin/cat $DEPLOYPATH/storage/php-handler.txt >> $DEPLOYPATH/public/.htaccess
     - /bin/cp composer.json composer.lock .env.example $DEPLOYPATH/
     # Newest installed PHP 8.3+ and cPanel's own Composer, or whatever is on the PATH.
     - export PHPBIN=$(ls /opt/cpanel/ea-php8[3-9]/root/usr/bin/php 2>/dev/null | tail -n 1)
